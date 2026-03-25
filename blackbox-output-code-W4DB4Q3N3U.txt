@@ -1,0 +1,20 @@
+document-voice-ai/
+├── backend/
+│   ├── server.js
+│   ├── package.json
+│   └── uploads/
+├── frontend/
+│   ├── public/
+│   │   └── index.html
+│   ├── src/
+│   │   ├── App.js
+│   │   ├── App.css
+│   │   ├── components/
+│   │   │   ├── Login.js
+│   │   │   ├── Dashboard.js
+│   │   │   └── VoicePlayer.js
+│   │   └── utils/
+│   │       └── api.js
+│   └── package.json
+├── README.md
+└── .gitignore

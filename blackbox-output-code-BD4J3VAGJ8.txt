@@ -1,0 +1,110 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import io from 'socket.io-client';
+import VoicePlayer from './VoicePlayer';
+import { getToken, apiRequest } from '../utils/api';
+
+const Dashboard = () => {
+  const [documents, setDocuments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [socket, setSocket] = useState(null);
+  const [editingDoc, setEditingDoc] = useState(null);
+
+  useEffect(() => {
+    const token = getToken();
+    if (token) {
+      const newSocket = io('http://localhost:5000'); // Render pe deploy karne ke baad URL change karna
+      newSocket.emit('join', JSON.parse(atob(token.split('.')[1])).userId);
+      
+      newSocket.on('upload-progress', (data) => {
+        setProgress(data.progress);
+      });
+      
+      setSocket(newSocket);
+    }
+    
+    fetchDocuments();
+    return () => socket?.disconnect();
+  }, []);
+
+  const fetchDocuments = async () => {
+    try {
+      const response = await apiRequest.get('/documents');
+      setDocuments(response.data);
+    } catch (error) {
+      console.error('Error fetching documents:', error);
+    }
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    setUploading(true);
+    const formData = new FormData();
+    formData.append('document', file);
+
+    try {
+      const response = await apiRequest.post('/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      setDocuments([response.data, ...documents]);
+    } catch (error) {
+      alert('Upload failed: ' + error.response?.data?.error);
+    } finally {
+      setUploading(false);
+      setProgress(0);
+    }
+  };
+
+  const updateSummary = async (docId, newSummary) => {
+    try {
+      await apiRequest.put(`/documents/${docId}`, { summary: newSummary });
+      fetchDocuments();
+    } catch (error) {
+      alert('Update failed');
+    }
+  };
+
+  return (
+    <div className="min-h-screen p-6">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <h1 className="text-5xl font-bold bg-gradient-to-r from-white to-gray-200 bg-clip-text text-transparent mb-4">
+            Your Documents
+          </h1>
+          <p className="text-xl text-white/80">Upload PDF/Image → Get Voice + AI Summary</p>
+        </div>
+
+        {/* Upload Section */}
+        <div className="bg-white/10 backdrop-blur-xl rounded-3xl p-8 mb-8 border border-white/20">
+          <div className="flex items-center justify-center mb-6">
+            <label className="cursor-pointer bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white px-8 py-4 rounded-2xl font-semibold shadow-xl transition-all duration-200">
+              {uploading ? 'Uploading...' : '📁 Upload Document (PDF/Image)'}
+              <input
+                type="file"
+                accept=".pdf,image/*"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          
+          {uploading && (
+            <div className="text-center">
+              <div className="w-64 h-4 bg-white/20 rounded-full mx-auto mb-4 overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-blue-400 to-purple-500 transition-all duration-300 ease-in-out"
+                  style={{ width: `${progress}%` }}
+                ></div>
+              </div>
+              <p className="text-white/80">Processing your document...</p>
+            </div>
+          )}
+        </div>
+
+        {/* Documents List */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid
